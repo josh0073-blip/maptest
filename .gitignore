@@ -19,3 +19,7 @@ Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Local npm caches (accidentally committed before)
+.npm-cache/
+$PWD/

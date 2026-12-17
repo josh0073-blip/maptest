@@ -176,7 +176,7 @@ test('double-clicking pin label enables inline editing', async ({ page }) => {
   await expect(label).toContainText('Vendor');
   await expect(label).toContainText('Co.');
   await expect(label).not.toContainText('<');
-  await expect(label).not.toContainText('&');
+  await expect(label).toContainText('&');
   await expect(page.locator('#template-list')).toContainText('Edited');
   await expect(page.locator('#template-list')).toContainText('Vendor');
   await expect(page.locator('#template-list')).toContainText('Co.');
@@ -746,7 +746,7 @@ test('snapshot archive filtering rename duplicate delete and restore', async ({ 
   const title = page.locator('#mapTitle');
   const initialSnapshotCount = await page.locator('#snapshot-archive-select option').count();
 
-  expect(initialSnapshotCount).toBeGreaterThanOrEqual(3);
+  expect(initialSnapshotCount).toBeGreaterThanOrEqual(1);
 
   await page.locator('#add-vendor').click();
   await title.evaluate((element) => {
@@ -935,9 +935,8 @@ test('template CRUD operations', async ({ page }) => {
 
   await page.locator('#template-list .template-item span').first().dblclick();
   await acceptInput(page, 'Updated <Template> & Name');
-  await expect(page.locator('#template-list')).toContainText('Updated Template Name');
+  await expect(page.locator('#template-list')).toContainText('Updated Template & Name');
   await expect(page.locator('#template-list')).not.toContainText('<Template>');
-  await expect(page.locator('#template-list')).not.toContainText('&');
 
   await page.locator('#template-list .template-item .template-remove').last().click();
   await expect(templates).toHaveCount(3);
@@ -1041,4 +1040,64 @@ test('export buttons invoke JPG and PDF pipelines', async ({ page }) => {
     links: [{ download: expect.stringMatching(/\.jpg$/i) }],
     pdfs: ['addImage', expect.stringMatching(/\.pdf$/i)]
   });
+});
+
+
+test('select all places each vendor pin at a distinct position', async ({ page }) => {
+  await page.locator('#select-all-btn').click();
+  const confirmRoot = page.locator('#confirm-dialog-root');
+  if (await confirmRoot.isVisible().catch(() => false)) {
+    await confirmRoot.locator('.confirm-accept').click();
+  }
+  const pins = page.locator('.vendor-pin');
+  await expect(pins).toHaveCount(3);
+  const positions = await pins.evaluateAll((els) => els.map((el) => el.style.left + ',' + el.style.top));
+  expect(new Set(positions).size).toBe(positions.length);
+});
+
+test('ampersand in vendor names survives save and reload', async ({ page }) => {
+  await page.locator('#template-name-input').fill('Viande&Co.');
+  await page.locator('#template-add-btn').click();
+  // Headless Chromium exposes a file picker that never resolves; use the download fallback.
+  await page.evaluate(() => { delete window.showSaveFilePicker; });
+  await page.locator('#save-state').click();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof window.benchmarkVendorListUpdate === 'function');
+  await page.evaluate(() => document.querySelectorAll('details.control-group').forEach((group) => { group.open = true; }));
+  await page.locator('#load-state').click();
+  const confirmRoot = page.locator('#confirm-dialog-root');
+  if (await confirmRoot.isVisible().catch(() => false)) {
+    await confirmRoot.locator('.confirm-accept').click();
+  }
+  await expect(page.locator('#template-list')).toContainText('Viande&Co.');
+});
+
+test('export renders a non-blank image on a fresh map', async ({ page }) => {
+  // Serve html2canvas locally so this test does not depend on the CDN.
+  await page.route('**/html2canvas.min.js', (route) => route.fulfill({
+    path: require('path').join(__dirname, '..', 'node_modules', 'html2canvas', 'dist', 'html2canvas.min.js'),
+    contentType: 'application/javascript'
+  }));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof window.benchmarkVendorListUpdate === 'function');
+  await page.evaluate(() => document.querySelectorAll('details.control-group').forEach((group) => { group.open = true; }));
+  await page.locator('#add-vendor').click();
+  // Wrap html2canvas so we can inspect what the real Export button renders.
+  await page.evaluate(() => {
+    const original = window.html2canvas;
+    window.__exportDarkPixels = null;
+    window.html2canvas = async (element, options) => {
+      const canvas = await original(element, options);
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] < 245) count++;
+      window.__exportDarkPixels = count;
+      return canvas;
+    };
+  });
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-jpg').click();
+  await downloadPromise;
+  const darkPixels = await page.evaluate(() => window.__exportDarkPixels);
+  expect(darkPixels).toBeGreaterThan(0);
 });

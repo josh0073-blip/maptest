@@ -1,19 +1,5 @@
 export const PRELOADED_SNAPSHOTS = [
   {
-    id: 'snapshot-1',
-    name: 'Default Market Layout',
-    createdAt: '2026-04-01T00:00:00Z',
-    snapshot: { /* Snapshot data */ },
-    tags: ['default', 'market'],
-  },
-  {
-    id: 'snapshot-2',
-    name: 'Spring Festival Layout',
-    createdAt: '2026-04-05T00:00:00Z',
-    snapshot: { /* Snapshot data */ },
-    tags: ['festival', 'spring'],
-  },
-  {
     id: 'snapshot-3',
     name: 'Farmers Market Map - 2026-04-06',
     createdAt: '2026-04-06T00:00:00Z',

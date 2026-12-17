@@ -54,9 +54,14 @@ import { PRELOADED_SNAPSHOTS } from './snapshot-archive-manager.js';
     }
 
     function mergePreloadedSnapshots(entries) {
-      const merged = Array.isArray(entries) ? entries.map(cloneValue).filter(Boolean) : [];
+      // Drop the empty placeholder snapshots shipped in earlier versions; restoring
+      // them wiped the map.
+      const REMOVED_PLACEHOLDER_IDS = ['snapshot-1', 'snapshot-2'];
+      const beforeCount = Array.isArray(entries) ? entries.length : 0;
+      const merged = (Array.isArray(entries) ? entries.map(cloneValue).filter(Boolean) : [])
+        .filter((entry) => !(REMOVED_PLACEHOLDER_IDS.includes(String(entry && entry.id || '')) && !isArchiveEntryComplete(entry)));
       const existingById = new Map(merged.map((entry, index) => [String(entry && entry.id || ''), index]));
-      let modified = false;
+      let modified = merged.length !== beforeCount;
 
       PRELOADED_SNAPSHOTS.forEach((entry) => {
         const id = String(entry && entry.id || '');

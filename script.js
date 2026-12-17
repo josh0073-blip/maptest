@@ -498,11 +498,16 @@ const actions = {
     patchState({ mapTitleText: sanitizeText(text, 'Farmers Market Vendor Map', 80) });
   },
   addVendorRecord(initial) {
+    // Pins added without a position (vendor list toggles, Select All) are laid out
+    // in a wrapping grid instead of all landing at the same spot.
+    const slot = appState.vendors.length;
+    const hasX = Number.isFinite(Number(initial.x)) && initial.x !== null && initial.x !== undefined;
+    const hasY = Number.isFinite(Number(initial.y)) && initial.y !== null && initial.y !== undefined;
     const vendor = {
       id: appState.nextId,
       name: initial.name,
-      x: initial.x,
-      y: initial.y,
+      x: hasX ? Number(initial.x) : 40 + (slot % 5) * 200,
+      y: hasY ? Number(initial.y) : 80 + Math.floor(slot / 5) * 40,
       templateId: initial.templateId || null,
       categoryId: initial.categoryId || null
     };
@@ -1271,7 +1276,7 @@ function syncTemplatePinsToActiveState() {
   appState.vendorTemplates.forEach((template) => {
     const linkedVendor = appState.vendors.find((vendor) => vendor.templateId === template.id);
     if (template.active && !linkedVendor) {
-      addVendor({ name: template.name, x: 80 + appState.vendors.length * 20, y: 80 + appState.vendors.length * 20, templateId: template.id });
+      addVendor({ name: template.name, templateId: template.id });
       return;
     }
     if (!template.active && linkedVendor) {
@@ -1854,6 +1859,11 @@ if (firstRunOverlay) {
 }
 
 // Show after a short delay once app initializes
+// Size the map canvas at startup. Without this, mapContent has no explicit
+// width/height until a background-scale change or a state load, and exports
+// render a blank image.
+applyBackgroundScale();
+
 window.setTimeout(showFirstRunIfNeeded, 600);
 
 window.initializeAppState({
