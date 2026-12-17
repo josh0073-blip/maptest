@@ -136,13 +136,11 @@
     const sourceCanvasWidth = normalizeCanvasSize(safeParsed.mapCanvasWidth);
     const sourceCanvasHeight = normalizeCanvasSize(safeParsed.mapCanvasHeight);
 
-    const hasScaleContext =
-      sourceCanvasWidth !== null &&
-      sourceCanvasHeight !== null &&
-      targetCanvasWidth !== null &&
-      targetCanvasHeight !== null;
-    const scaleX = hasScaleContext ? (targetCanvasWidth / sourceCanvasWidth) : 1;
-    const scaleY = hasScaleContext ? (targetCanvasHeight / sourceCanvasHeight) : 1;
+    // The map keeps the canvas size it was saved with, so pins stay on the same spot of
+    // the background on every device. (Stretching pin positions to fit a differently
+    // shaped screen made pins drift away from the image, e.g. desktop map on a phone.)
+    const canvasWidth = sourceCanvasWidth !== null && sourceCanvasHeight !== null ? sourceCanvasWidth : targetCanvasWidth;
+    const canvasHeight = sourceCanvasWidth !== null && sourceCanvasHeight !== null ? sourceCanvasHeight : targetCanvasHeight;
 
     const fallbackCategories = Array.isArray(safeDefaults.vendorCategories) ? safeDefaults.vendorCategories : [];
     const categoryInput = Array.isArray(safeParsed.vendorCategories) ? safeParsed.vendorCategories : fallbackCategories;
@@ -155,15 +153,7 @@
 
     const vendorInput = Array.isArray(safeParsed.vendors) ? safeParsed.vendors : [];
     const vendors = vendorInput.map(function (vendor, index) {
-      const normalizedVendor = normalizeVendor(vendor, index, validCategoryIds);
-      if (!hasScaleContext) {
-        return normalizedVendor;
-      }
-
-      return Object.assign({}, normalizedVendor, {
-        x: normalizedVendor.x * scaleX,
-        y: normalizedVendor.y * scaleY
-      });
+      return normalizeVendor(vendor, index, validCategoryIds);
     });
 
     const maxVendorId = vendors.reduce(function (max, vendor) {
@@ -198,7 +188,9 @@
       backgroundScaleLocked: backgroundScaleLocked,
       backgroundUrl: backgroundUrl,
       mapTitleText: mapTitleText,
-      pinCategoryDisplayVisible: pinCategoryDisplayVisible
+      pinCategoryDisplayVisible: pinCategoryDisplayVisible,
+      mapCanvasWidth: canvasWidth,
+      mapCanvasHeight: canvasHeight
     };
   }
 

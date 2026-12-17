@@ -1684,17 +1684,45 @@ function getNormalizationDefaults() {
   };
 }
 
+// Use the map's own saved canvas size (not this screen's) so pins line up with the
+// background on every device. Returns true when the size differs from what was in use.
+function adoptSavedCanvasSize(normalized) {
+  const width = Number(normalized.mapCanvasWidth);
+  const height = Number(normalized.mapCanvasHeight);
+  if (!(width > 0) || !(height > 0)) return false;
+  const base = getBaseMapCanvasSize();
+  if (Math.round(base.width) === Math.round(width) && Math.round(base.height) === Math.round(height)) return false;
+  base.width = width;
+  base.height = height;
+  return true;
+}
+
+// When the saved map is larger than this screen (a desktop map on a phone), zoom out so
+// the whole map is visible; the zoom slider and pinch still work from there.
+function fitMapToScreen() {
+  const base = getBaseMapCanvasSize();
+  const mapWidth = base.width * appState.backgroundScale;
+  const mapHeight = base.height * appState.backgroundScale;
+  const availableWidth = mapArea.clientWidth || mapArea.offsetWidth || mapWidth;
+  const availableHeight = mapArea.clientHeight || mapArea.offsetHeight || mapHeight;
+  const fit = Math.min(1, availableWidth / mapWidth, availableHeight / mapHeight);
+  panZoomTools.resetView();
+  if (fit < 1) panZoomTools.setZoom(Math.max(0.1, Math.floor(fit * 20) / 20));
+}
+
 function applyNormalizedLoadedState(normalized) {
   actions.applyLoadedState(normalized);
   if (mapTitle) mapTitle.textContent = normalized.mapTitleText; // Ensure mapTitleText is applied correctly
   renderPinCategoryOptions();
   renderCategoryManagerOptions();
   setBackground(normalized.backgroundUrl);
+  const canvasChanged = adoptSavedCanvasSize(normalized);
   applyBackgroundScale();
   applyBackgroundOpacity();
   updateBgScaleLockButton();
   pinsContainer.innerHTML = '';
   normalized.vendors.forEach(createPin); // Ensure vendors array is applied correctly
+  if (canvasChanged) fitMapToScreen();
   renderTemplateList();
   updateVendorList();
 }

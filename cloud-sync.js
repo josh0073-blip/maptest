@@ -242,8 +242,40 @@
       if (outcome === 'ok') say('success', 'Cloud ' + label + ' map replaced with this device\'s version.');
     }
 
+    function canvasOf(json) {
+      try {
+        const parsed = JSON.parse(json);
+        return Math.round(parsed.mapCanvasWidth) + 'x' + Math.round(parsed.mapCanvasHeight);
+      } catch (err) {
+        return '';
+      }
+    }
+
+    // One-time repair: before version 1.7.1 a map opened on a different-sized screen had its
+    // pins stretched to that screen and saved that way. If this device's copy has a different
+    // canvas size than the cloud copy it came from, take the cloud copy again.
+    async function repairStretchedCopies(list) {
+      for (const remote of list) {
+        const id = remote.slot;
+        if (mapSlots.slotIds.indexOf(id) < 0) continue;
+        const rec = meta.slots[id];
+        const local = currentJson(id);
+        if (!rec || !local || rec.syncedHash !== localHash(id, local)) continue; // never touch unsynced edits
+        const row = await fetchRemoteSlot(id);
+        if (!row || !row.data) continue;
+        if (canvasOf(local) !== canvasOf(JSON.stringify(row.data))) {
+          adoptRemote(id, row);
+        }
+      }
+    }
+
     async function pull() {
       const list = await api('map_slots?select=slot,updated_at');
+      if (meta.canvasRepair !== 2) {
+        await repairStretchedCopies(list);
+        meta.canvasRepair = 2;
+        saveMeta();
+      }
       for (const remote of list) {
         const id = remote.slot;
         if (mapSlots.slotIds.indexOf(id) < 0) continue;

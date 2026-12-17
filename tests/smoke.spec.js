@@ -1334,3 +1334,69 @@ test('cloud sync: a map changed in two places asks which version to keep', async
   await expect(page.locator('.vendor-pin')).toHaveCount(2);
   await syncing;
 });
+
+test('a desktop-sized map opened on a phone keeps pins on the same spot of the background', async ({ page }) => {
+  // Save a map the way a 1400x900 desktop window would.
+  const desktopState = {
+    nextId: 3,
+    vendors: [
+      { id: 1, name: 'Corner', x: 700, y: 450, templateId: null, categoryId: null },
+      { id: 2, name: 'Edge', x: 1200, y: 100, templateId: null, categoryId: null }
+    ],
+    vendorCategories: [], vendorTemplates: [],
+    backgroundUrl: '', backgroundScale: 1, backgroundOpacity: 1, backgroundScaleLocked: false,
+    mapTitleText: 'Phone test', pinCategoryDisplayVisible: true,
+    mapCanvasWidth: 1400, mapCanvasHeight: 900
+  };
+  await page.evaluate((state) => localStorage.setItem('farmersMarketVendorMapState', JSON.stringify(state)), desktopState);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof window.benchmarkVendorListUpdate === 'function');
+  await expect(page.locator('.vendor-pin')).toHaveCount(2);
+
+  const info = await page.evaluate(() => {
+    const content = document.getElementById('mapContent');
+    const pin = (name) => Array.from(document.querySelectorAll('.vendor-pin')).find((p) => p.textContent.includes(name));
+    return {
+      width: content.style.width,
+      height: content.style.height,
+      corner: [pin('Corner').style.left, pin('Corner').style.top],
+      edge: [pin('Edge').style.left, pin('Edge').style.top],
+      zoom: document.getElementById('zoom-range').value
+    };
+  });
+  expect(info.width).toBe('1400px');
+  expect(info.height).toBe('900px');
+  expect(info.corner).toEqual(['700px', '450px']);
+  expect(info.edge).toEqual(['1200px', '100px']);
+  // Zoomed out so the whole map fits the narrow screen.
+  expect(Number(info.zoom)).toBeLessThan(0.5);
+});
+
+test('cloud sync: a copy stretched to another screen size is replaced by the cloud copy once', async ({ page }) => {
+  const cloud = makeFakeCloud();
+  // The desktop saved a 1400x900 map with a pin at 700,450.
+  const desktop = {
+    nextId: 2, vendors: [{ id: 1, name: 'Corner', x: 700, y: 450, templateId: null, categoryId: null }],
+    vendorCategories: [], vendorTemplates: [], backgroundUrl: '', backgroundScale: 1, backgroundOpacity: 1,
+    backgroundScaleLocked: false, mapTitleText: 'T', pinCategoryDisplayVisible: true,
+    mapCanvasWidth: 1400, mapCanvasHeight: 900
+  };
+  cloud.put('saturday', desktop);
+  // This phone already holds a copy that the old version stretched to its own 390x700 screen.
+  const stretched = Object.assign({}, desktop, {
+    vendors: [{ id: 1, name: 'Corner', x: 195, y: 350, templateId: null, categoryId: null }],
+    mapCanvasWidth: 390, mapCanvasHeight: 700
+  });
+  await page.evaluate(({ stretched, stamp }) => {
+    localStorage.setItem('farmersMarketVendorMapState', JSON.stringify(stretched));
+    localStorage.setItem('farmersMarketMapSlots', JSON.stringify({ active: 'saturday', slots: {} }));
+    const h = window.__cloudSyncContentHash(JSON.stringify(stretched));
+    localStorage.setItem('farmersMarketCloudSync', JSON.stringify({ passphrase: '', device: 'phone', slots: { saturday: { remoteUpdatedAt: stamp, syncedHash: h } } }));
+  }, { stretched, stamp: cloud.slots.saturday.updated_at });
+  await connectFakeCloud(page, cloud);
+  await expect.poll(() => page.evaluate(() => {
+    const pin = document.querySelector('.vendor-pin');
+    return pin ? pin.style.left : '';
+  })).toBe('700px');
+});

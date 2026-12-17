@@ -31,25 +31,28 @@ test('normalizeMapState rejects unsafe background URL and normalizes vendors', a
   expect(result.backgroundUrl).toBe('');
 });
 
-test('normalizeMapState rescales vendor positions when map canvas size changes', async ({ page }) => {
+test('normalizeMapState keeps pin positions and adopts the saved canvas size', async ({ page }) => {
   const result = await page.evaluate(() => {
     const input = {
       vendors: [{ id: 1, name: 'A', x: 100, y: 50 }],
       mapCanvasWidth: 1000,
       mapCanvasHeight: 500
     };
-
-    const defaults = {
-      mapCanvasWidth: 1200,
-      mapCanvasHeight: 600,
-      vendorCategories: [],
-      vendorTemplates: []
-    };
-
+    const defaults = { mapCanvasWidth: 390, mapCanvasHeight: 700, vendorCategories: [], vendorTemplates: [] };
     return window.normalizeMapState(input, defaults);
   });
 
-  expect(result.vendors && result.vendors.length).toBe(1);
-  expect(result.vendors[0].x).toBeCloseTo(120, 3);
-  expect(result.vendors[0].y).toBeCloseTo(60, 3);
+  expect(result.vendors[0].x).toBe(100);
+  expect(result.vendors[0].y).toBe(50);
+  expect(result.mapCanvasWidth).toBe(1000);
+  expect(result.mapCanvasHeight).toBe(500);
+});
+
+test('normalizeMapState falls back to this screen size for older saves without one', async ({ page }) => {
+  const result = await page.evaluate(() => window.normalizeMapState(
+    { vendors: [{ id: 1, name: 'A', x: 10, y: 20 }] },
+    { mapCanvasWidth: 390, mapCanvasHeight: 700, vendorCategories: [], vendorTemplates: [] }
+  ));
+  expect(result.mapCanvasWidth).toBe(390);
+  expect(result.vendors[0].x).toBe(10);
 });
