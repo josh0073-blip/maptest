@@ -1142,3 +1142,18 @@ test('export keeps yellow (maybe) pin color even while a pin is animating', asyn
   expect(px[1]).toBeGreaterThan(200);
   expect(px[2]).toBeLessThan(200);
 });
+
+test('uniform pin labels shrink long names to fit instead of cutting them off', async ({ page }) => {
+  await page.evaluate(() => document.querySelectorAll('details.control-group').forEach((group) => { group.open = true; }));
+  await page.locator('#feature-uniform-pin-labels-toggle').check();
+  await page.locator('#add-vendor').click();
+  const label = page.locator('.vendor-pin .label').first();
+  const baseSize = await label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  await label.evaluate((el) => { el.textContent = 'Fishing Creek Glassworks'; });
+  await expect.poll(() => label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(baseSize);
+  const fits = await label.evaluate((el) => ({ s: el.scrollWidth, c: el.clientWidth, f: getComputedStyle(el).fontSize, w: getComputedStyle(el).width, t: el.textContent }));
+  expect(fits.s).toBeLessThanOrEqual(fits.c + 1);
+  // A short name goes back to the normal size.
+  await label.evaluate((el) => { el.textContent = 'Kaz'; });
+  await expect.poll(() => label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(baseSize);
+});

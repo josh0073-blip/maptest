@@ -50,7 +50,32 @@
       });
     }
 
+    // In uniform-label mode every tag has the same fixed width, so shrink the name's
+    // font (down to a readable floor) instead of cutting the name off.
+    const MIN_LABEL_FONT_RATIO = 0.5;
+    function fitPinLabel(label) {
+      if (!label) return;
+      label.style.fontSize = '';
+      label.style.width = label.style.minWidth = label.style.maxWidth = '';
+      if (!document.documentElement.classList.contains('uniform-pin-labels')) return;
+      const available = label.clientWidth;
+      const needed = label.scrollWidth;
+      if (!available || needed <= available) return;
+      const baseSize = parseFloat(window.getComputedStyle(label).fontSize) || 16;
+      const ratio = Math.max(MIN_LABEL_FONT_RATIO, available / needed);
+      // The 15ch box is measured in the label's own font, so pin its width in pixels
+      // before shrinking the text or the box would shrink along with it.
+      label.style.width = label.style.minWidth = label.style.maxWidth = available + 'px';
+      label.style.fontSize = (Math.floor(baseSize * ratio * 10) / 10) + 'px';
+    }
+
+    function fitAllPinLabels(root) {
+      (root || document).querySelectorAll('.vendor-pin .label').forEach(fitPinLabel);
+    }
+
     return {
+      fitPinLabel: fitPinLabel,
+      fitAllPinLabels: fitAllPinLabels,
       applyPinPosition: applyPinPosition,
       applyPinTransform: applyPinTransform,
       animatePin: animatePin

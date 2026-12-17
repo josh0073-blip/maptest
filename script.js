@@ -446,6 +446,20 @@ const pinStyleTools = window.createPinStyleTools({
 const applyPinPosition = pinStyleTools.applyPinPosition;
 const applyPinTransform = pinStyleTools.applyPinTransform;
 const animatePin = pinStyleTools.animatePin;
+const fitAllPinLabels = pinStyleTools.fitAllPinLabels;
+(function watchPinLabelsForAutoFit() {
+  let scheduled = false;
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    window.requestAnimationFrame(function () { scheduled = false; fitAllPinLabels(pinsContainer); });
+  }
+  if (typeof MutationObserver === 'function' && pinsContainer) {
+    new MutationObserver(schedule).observe(pinsContainer, { childList: true, characterData: true, subtree: true });
+  }
+  new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('load', schedule);
+})();
 
 let selectionTools = null;
 const baseMapCanvasSize = {
