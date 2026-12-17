@@ -43,6 +43,11 @@
       pin.classList.remove('animated');
       void pin.offsetWidth;
       pin.classList.add('animated');
+      // Drop the class when the pop finishes so it cannot linger and tint the pin later.
+      pin.addEventListener('animationend', function done() {
+        pin.removeEventListener('animationend', done);
+        pin.classList.remove('animated');
+      });
     }
 
     return {

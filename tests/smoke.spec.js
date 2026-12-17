@@ -1101,3 +1101,44 @@ test('export renders a non-blank image on a fresh map', async ({ page }) => {
   const darkPixels = await page.evaluate(() => window.__exportDarkPixels);
   expect(darkPixels).toBeGreaterThan(0);
 });
+
+test('export keeps yellow (maybe) pin color even while a pin is animating', async ({ page }) => {
+  await page.route('**/html2canvas.min.js', (route) => route.fulfill({
+    path: require('path').join(__dirname, '..', 'node_modules', 'html2canvas', 'dist', 'html2canvas.min.js'),
+    contentType: 'application/javascript'
+  }));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof window.benchmarkVendorListUpdate === 'function');
+  await page.evaluate(() => document.querySelectorAll('details.control-group').forEach((group) => { group.open = true; }));
+  await page.locator('#add-vendor').click();
+  await page.locator('.vendor-pin').nth(0).click();
+  await page.locator('#pin-status-picker').selectOption('standby');
+  await page.evaluate(() => {
+    const original = window.html2canvas;
+    window.__yellowPixel = null; 
+    window.html2canvas = async (element, options) => {
+      const pin = document.querySelector('.vendor-pin');
+      const box = pin.getBoundingClientRect();
+      const host = element.getBoundingClientRect();
+      const canvas = await original(element, options);
+      const scale = canvas.width / Math.round(element.offsetWidth);
+      // Sample the pin body just right of its category stripe.
+      const x = Math.round((box.left - host.left + 14) * scale);
+      const y = Math.round((box.top - host.top + box.height / 2 - 10) * scale);
+      window.__yellowPixel = Array.from(canvas.getContext('2d').getImageData(x, y, 1, 1).data);
+      window.__stillAnimated = pin.classList.contains('animated');
+      return canvas;
+    };
+    // Re-trigger the pop animation right before export, like a drag/select would.
+    const pinEl = document.querySelector('.vendor-pin');
+    pinEl.classList.remove('animated'); void pinEl.offsetWidth; pinEl.classList.add('animated');
+  });
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-jpg').click();
+  await downloadPromise;
+  const px = await page.evaluate(() => window.__yellowPixel);
+  // Yellow: red and green high, blue clearly lower. Green would have blue >= green*0.8.
+  expect(px[0]).toBeGreaterThan(220);
+  expect(px[1]).toBeGreaterThan(200);
+  expect(px[2]).toBeLessThan(200);
+});

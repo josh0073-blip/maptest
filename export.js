@@ -120,6 +120,13 @@
             const sourcePin = sourcePinsById.get(pin.getAttribute('data-id'));
             if (!sourcePin) return;
 
+            // The pop animation keeps its first-frame green background while it plays
+            // (and the clone restarts it), which overrides the yellow/red status colors.
+            // Freeze it so exports always show the pin's real colors.
+            pin.classList.remove('animated');
+            pin.style.setProperty('animation', 'none', 'important');
+            pin.style.setProperty('transition', 'none', 'important');
+
             // Preserve only explicit inline custom pin colors. Let normal CSS/computed
             // styles render naturally in clone to avoid edge color artifacts on export.
             const liveBackground = sourcePin.style.background || sourcePin.style.backgroundColor || '';
