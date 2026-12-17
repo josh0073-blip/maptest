@@ -1217,3 +1217,120 @@ test('updating from a weekly list keeps pin positions, removes absent vendors an
   expect(Object.keys(after).sort()).toEqual(['Alpha', 'Delta']);
   expect(after.Alpha).toBe(before.Alpha);
 });
+
+// ---- Cloud sync (against a simulated Supabase server; no real network) ----
+function makeFakeCloud() {
+  const cloud = { key: 'secret-pass', slots: {}, clock: 0, locked: false };
+  const stamp = () => new Date(Date.UTC(2026, 11, 17, 12, 0, ++cloud.clock)).toISOString();
+  cloud.put = (slot, data) => { cloud.slots[slot] = { slot, data, updated_at: stamp(), updated_by: 'other-device' }; };
+  cloud.handle = (method, url, bodyText) => {
+    const path = url.pathname.replace('/rest/v1/', '');
+    const body = bodyText ? JSON.parse(bodyText) : {};
+    if (path === 'rpc/has_edit_key') return true;
+    if (path === 'rpc/check_edit_key') return { ok: body.p_key === cloud.key, error: body.p_key === cloud.key ? null : 'bad_key' };
+    if (path === 'rpc/claim_edit_key') return { ok: false, error: 'already_set' };
+    if (path === 'rpc/save_slot') {
+      if (body.p_key !== cloud.key) return { ok: false, error: 'bad_key' };
+      const cur = cloud.slots[body.p_slot];
+      if (cur && !body.p_force && (!body.p_base || body.p_base !== cur.updated_at)) {
+        return { ok: false, error: 'conflict', updated_at: cur.updated_at };
+      }
+      cloud.slots[body.p_slot] = { slot: body.p_slot, data: body.p_data, updated_at: stamp(), updated_by: body.p_device };
+      return { ok: true, updated_at: cloud.slots[body.p_slot].updated_at };
+    }
+    if (path.startsWith('map_slots')) {
+      const slot = url.searchParams.get('slot');
+      if (slot) { const row = cloud.slots[slot.replace('eq.', '')]; return row ? [row] : []; }
+      return Object.values(cloud.slots).map((r) => ({ slot: r.slot, updated_at: r.updated_at }));
+    }
+    return { error: 'unknown' };
+  };
+  return cloud;
+}
+
+async function connectFakeCloud(page, cloud) {
+  await page.route('**/*.supabase.co/**', async (route) => {
+    const req = route.request();
+    const cors = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*',
+      'access-control-allow-methods': '*'
+    };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const result = cloud.handle(req.method(), new URL(req.url()), req.postData());
+    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(result) });
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.cloudSync && typeof window.benchmarkVendorListUpdate === 'function');
+  await page.evaluate(() => document.querySelectorAll('details.control-group').forEach((group) => { group.open = true; }));
+}
+
+const syncNow = (page) => page.evaluate(() => window.cloudSync.cycle({ pull: true, immediate: true, full: true }));
+
+test('cloud sync: view-only until the passphrase is entered, then saves; wrong passphrase is refused', async ({ page }) => {
+  const cloud = makeFakeCloud();
+  await connectFakeCloud(page, cloud);
+  await page.locator('#add-vendor').click();
+  await page.locator('[data-slot="saturday"]').click();
+  await syncNow(page);
+  expect(cloud.slots.saturday).toBeUndefined();
+  await expect(page.locator('#cloud-sync-status')).toContainText('view only');
+
+  await page.evaluate(() => { document.getElementById('cloud-sync-group').open = true; });
+  await page.locator('#cloud-pass-input').fill('not-it');
+  await page.locator('#cloud-enter-btn').click();
+  await expect(page.locator('#cloud-ready')).toBeHidden();
+
+  await page.locator('#cloud-pass-input').fill('secret-pass');
+  await page.locator('#cloud-enter-btn').click();
+  await expect.poll(() => cloud.slots.saturday && cloud.slots.saturday.data.vendors.length).toBe(1);
+  await expect(page.locator('#cloud-sync-status')).toContainText('synced');
+});
+
+test('cloud sync: a newer cloud map replaces an unchanged local copy', async ({ page }) => {
+  const cloud = makeFakeCloud();
+  await connectFakeCloud(page, cloud);
+  await page.locator('#add-vendor').click();
+  await page.locator('[data-slot="saturday"]').click();
+  await page.evaluate(() => { document.getElementById('cloud-sync-group').open = true; });
+  await page.locator('#cloud-pass-input').fill('secret-pass');
+  await page.locator('#cloud-enter-btn').click();
+  await expect.poll(() => !!cloud.slots.saturday).toBe(true);
+
+  // Another device saves a 3-pin Saturday.
+  const base = JSON.parse(JSON.stringify(cloud.slots.saturday.data));
+  const extra = (id) => Object.assign({}, base.vendors[0], { id, name: 'Vendor ' + id, x: 40 + id * 30 });
+  base.vendors = [base.vendors[0], extra(2), extra(3)];
+  base.nextId = 4;
+  cloud.put('saturday', base);
+  await syncNow(page);
+  await expect(page.locator('.vendor-pin')).toHaveCount(3);
+});
+
+test('cloud sync: a map changed in two places asks which version to keep', async ({ page }) => {
+  const cloud = makeFakeCloud();
+  await connectFakeCloud(page, cloud);
+  await page.locator('#add-vendor').click();
+  await page.locator('[data-slot="saturday"]').click();
+  await page.evaluate(() => { document.getElementById('cloud-sync-group').open = true; });
+  await page.locator('#cloud-pass-input').fill('secret-pass');
+  await page.locator('#cloud-enter-btn').click();
+  await expect.poll(() => !!cloud.slots.saturday).toBe(true);
+
+  // Change here (not yet synced) and elsewhere.
+  await page.locator('#add-vendor').click();
+  await expect(page.locator('.vendor-pin')).toHaveCount(2);
+  const remote = JSON.parse(JSON.stringify(cloud.slots.saturday.data));
+  remote.mapTitleText = 'Changed elsewhere';
+  cloud.put('saturday', remote);
+  // The sync waits for the person's answer, so do not wait for it to finish here.
+  const syncing = syncNow(page);
+
+  const root = page.locator('#confirm-dialog-root');
+  await expect(root).toBeVisible();
+  await expect(root).toContainText('changed on another device');
+  await root.locator('.confirm-cancel').click(); // keep this device
+  await expect.poll(() => cloud.slots.saturday.data.vendors.length).toBe(2);
+  await expect(page.locator('.vendor-pin')).toHaveCount(2);
+  await syncing;
+});

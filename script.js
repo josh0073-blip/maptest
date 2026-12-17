@@ -1911,6 +1911,12 @@ window.mapSlots = window.createMapSlots({
   noteEl: document.getElementById('map-slots-note')
 });
 
+window.cloudSync = window.createCloudSync({
+  mapSlots: window.mapSlots,
+  notify,
+  confirm: (message, opts) => showConfirmAsync(message, opts)
+});
+
 // Names from a one-column (or name,active) CSV/text file, tolerant of quotes,
 // a header row, trailing spaces and "no"/"false" rows.
 function parseWeekNameList(text) {

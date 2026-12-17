@@ -952,3 +952,9 @@ h1 {
   border-style: dashed;
   font-weight: 500;
 }
+
+.cloud-sync-status[data-state="ok"] { color: #166534; }
+.cloud-sync-status[data-state="offline"],
+.cloud-sync-status[data-state="view"],
+.cloud-sync-status[data-state="setup"] { color: #92400e; }
+.cloud-sync-status[data-state="error"] { color: #991b1b; }

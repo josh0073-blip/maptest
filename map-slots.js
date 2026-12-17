@@ -156,7 +156,46 @@
     }
     render();
 
-    return { switchTo: switchTo, render: render, readRegistry: readRegistry };
+    // Used by cloud sync: read a slot's saved map, or replace it with another copy.
+    function getSlotJson(id) {
+      const registry = readRegistry();
+      if (registry.active === id) {
+        try { return localStorage.getItem(storageKey); } catch (err) { return null; }
+      }
+      return registry.slots[id] || null;
+    }
+
+    function setSlotJson(id, json) {
+      if (SLOT_IDS.indexOf(id) < 0 || typeof json !== 'string') return false;
+      const registry = readRegistry();
+      if (registry.active === id) {
+        let previous = null;
+        try { previous = localStorage.getItem(storageKey); } catch (err) { previous = null; }
+        try { localStorage.setItem(storageKey, json); } catch (err) { return false; }
+        if (loadState({ notify: false })) {
+          persistState();
+          return true;
+        }
+        if (previous !== null) {
+          try { localStorage.setItem(storageKey, previous); } catch (err) { /* ignore */ }
+        }
+        return false;
+      }
+      registry.slots[id] = json;
+      const ok = writeRegistry(registry);
+      render();
+      return ok;
+    }
+
+    return {
+      switchTo: switchTo,
+      render: render,
+      readRegistry: readRegistry,
+      getSlotJson: getSlotJson,
+      setSlotJson: setSlotJson,
+      slotIds: SLOT_IDS.slice(),
+      slotLabels: Object.assign({}, SLOT_LABELS)
+    };
   }
 
   window.createMapSlots = createMapSlots;

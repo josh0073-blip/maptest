@@ -17,7 +17,7 @@
     <aside id="app-sidebar" class="sidebar">
       <div class="sidebar-header">
         <h1>Vendor Map Editor</h1>
-        <p id="app-version" class="app-version">Version 1.6.0</p>
+        <p id="app-version" class="app-version">Version 1.7.0</p>
         <p id="app-last-updated" class="app-last-updated">App last updated on --/--/--</p>
       </div>
       <div id="map-slots" class="map-slots" role="group" aria-label="Saved maps">
@@ -26,6 +26,7 @@
         <button type="button" data-slot="other" aria-pressed="false">Other</button>
       </div>
       <p id="map-slots-note" class="control-note"></p>
+      <p id="cloud-sync-status" class="control-note cloud-sync-status">Cloud: checking...</p>
       <p>Use this page to place/edit vendor names on the map.</p>
 
       <details class="control-group">
@@ -49,6 +50,27 @@
         <div class="control-row control-row--split">
           <button id="export-jpg" aria-label="Export JPG">Export JPG</button>
           <button id="export-pdf" aria-label="Export PDF">Export PDF</button>
+        </div>
+      </details>
+
+      <details class="control-group" id="cloud-sync-group">
+        <summary class="control-group__title">Cloud Sync</summary>
+        <p class="control-subtitle">Keep the Saturday, Sunday and Other maps on every device.</p>
+        <p id="cloud-sync-detail" class="control-note"></p>
+        <div id="cloud-setup" hidden>
+          <input id="cloud-pass-new" class="input-full mb-6" type="password" placeholder="Choose an edit passphrase (6+ characters)" autocomplete="new-password" />
+          <input id="cloud-pass-new2" class="input-full mb-6" type="password" placeholder="Type it again" autocomplete="new-password" />
+          <button id="cloud-setup-btn">Set passphrase and turn on saving</button>
+        </div>
+        <div id="cloud-enter" hidden>
+          <input id="cloud-pass-input" class="input-full mb-6" type="password" placeholder="Edit passphrase" autocomplete="current-password" />
+          <button id="cloud-enter-btn">Unlock saving on this device</button>
+        </div>
+        <div id="cloud-ready" hidden>
+          <div class="control-row control-row--split">
+            <button id="cloud-sync-now-btn">Sync now</button>
+            <button id="cloud-forget-btn">Lock this device</button>
+          </div>
         </div>
       </details>
 
@@ -345,6 +367,7 @@
   <script src="selection.js" type="module"></script>
   <script src="persistence.js" type="module"></script>
   <script src="map-slots.js" type="module"></script>
+  <script src="cloud-sync.js" type="module"></script>
   <script src="history-manager.js" type="module"></script>
   <script src="state-checkpoint-manager.js" type="module"></script>
   <script src="archive-storage.js" type="module"></script>
