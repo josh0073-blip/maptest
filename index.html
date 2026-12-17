@@ -20,6 +20,12 @@
         <p id="app-version" class="app-version">Version 1.5.1</p>
         <p id="app-last-updated" class="app-last-updated">App last updated on --/--/--</p>
       </div>
+      <div id="map-slots" class="map-slots" role="group" aria-label="Saved maps">
+        <button type="button" data-slot="saturday" aria-pressed="false">Saturday</button>
+        <button type="button" data-slot="sunday" aria-pressed="false">Sunday</button>
+        <button type="button" data-slot="other" aria-pressed="false">Other</button>
+      </div>
+      <p id="map-slots-note" class="control-note"></p>
       <p>Use this page to place/edit vendor names on the map.</p>
 
       <details class="control-group">
@@ -161,6 +167,12 @@
         <div class="csv-upload-controls mb-8">
           <input id="csv-file-input" class="file-full mb-6" type="file" accept=".csv" />
           <button id="csv-upload-btn">Import CSV to list</button>
+        </div>
+        <p class="control-subtitle">Update this week's map</p>
+        <p class="control-note">Pick this week's vendor CSV (one name per line). Vendors already on the map stay where they are, vendors not in the file are removed, and new names get a pin.</p>
+        <div class="csv-upload-controls mb-8">
+          <input id="week-sync-file-input" class="file-full mb-6" type="file" accept=".csv,.txt" />
+          <button id="week-sync-btn">Update map from CSV (keep positions)</button>
         </div>
         <div class="template-actions">
           <button id="select-all-btn">Select All</button>
@@ -332,6 +344,7 @@
   <script src="panzoom.js" type="module"></script>
   <script src="selection.js" type="module"></script>
   <script src="persistence.js" type="module"></script>
+  <script src="map-slots.js" type="module"></script>
   <script src="history-manager.js" type="module"></script>
   <script src="state-checkpoint-manager.js" type="module"></script>
   <script src="archive-storage.js" type="module"></script>

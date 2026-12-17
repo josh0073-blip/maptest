@@ -1897,6 +1897,90 @@ window.initializeAppState({
 
 storageSyncTools.bindStorageSyncListener();
 
+window.mapSlots = window.createMapSlots({
+  storageKey: STORAGE_KEY,
+  persistState,
+  loadState,
+  notify,
+  root: document.getElementById('map-slots'),
+  noteEl: document.getElementById('map-slots-note')
+});
+
+// Names from a one-column (or name,active) CSV/text file, tolerant of quotes,
+// a header row, trailing spaces and "no"/"false" rows.
+function parseWeekNameList(text) {
+  const names = [];
+  String(text || '').split(/\r?\n/).forEach(function (line, index) {
+    if (!line.trim()) return;
+    const cells = [];
+    const pattern = /("([^"]|"")*"|[^,]*)(,|$)/g;
+    let match;
+    while ((match = pattern.exec(line)) !== null) {
+      let cell = match[1];
+      if (cell.charAt(0) === '"') cell = cell.slice(1, -1).replace(/""/g, '"');
+      cells.push(cell.trim());
+      if (match[3] !== ',') break;
+    }
+    const name = cells[0] || '';
+    if (!name) return;
+    if (index === 0 && /^(name|vendor|vendors|column 1)$/i.test(name)) return;
+    if (cells[1] && /^(false|no|n|0)$/i.test(cells[1])) return;
+    names.push(name);
+  });
+  return names;
+}
+
+// Make the map match a list of names without moving pins that stay.
+function syncMapToNameList(names) {
+  const wanted = new Map();
+  names.forEach(function (name) {
+    const key = normalizeTemplateName(name);
+    if (key && !wanted.has(key)) wanted.set(key, String(name).trim());
+  });
+  const linkedBefore = new Set(appState.vendors.filter((v) => v.templateId !== null).map((v) => v.templateId));
+  const templates = appState.vendorTemplates.map((t) => Object.assign({}, t));
+  const known = new Set();
+  let nextTemplateId = templates.reduce((max, t) => Math.max(max, t.id), 0) + 1;
+  templates.forEach(function (template) {
+    const key = normalizeTemplateName(template.name);
+    known.add(key);
+    template.active = wanted.has(key);
+  });
+  wanted.forEach(function (name, key) {
+    if (!known.has(key)) templates.push({ id: nextTemplateId++, name: name, active: true });
+  });
+  const stillWanted = templates.filter((t) => t.active);
+  const kept = stillWanted.filter((t) => linkedBefore.has(t.id)).length;
+  const removed = templates.filter((t) => !t.active && linkedBefore.has(t.id)).length;
+  patchState({ vendorTemplates: templates });
+  syncTemplatePinsToActiveState();
+  persistState();
+  return { kept: kept, added: stillWanted.length - kept, removed: removed };
+}
+window.syncMapToNameList = syncMapToNameList;
+window.parseWeekNameList = parseWeekNameList;
+
+const weekSyncBtn = document.getElementById('week-sync-btn');
+const weekSyncFileInput = document.getElementById('week-sync-file-input');
+if (weekSyncBtn && weekSyncFileInput) {
+  weekSyncBtn.addEventListener('click', async function () {
+    const file = weekSyncFileInput.files && weekSyncFileInput.files[0];
+    if (!file) {
+      notify.warn('Choose this week\'s CSV file first.');
+      return;
+    }
+    const names = parseWeekNameList(await file.text());
+    if (!names.length) {
+      notify.warn('No vendor names were found in that file.');
+      return;
+    }
+    const ok = await showConfirmAsync('Update the map to these ' + names.length + ' vendors? Pins for vendors not in the file will be removed.');
+    if (!ok) return;
+    const result = syncMapToNameList(names);
+    notify.success('Map updated: ' + result.kept + ' kept in place, ' + result.added + ' added, ' + result.removed + ' removed.');
+  });
+}
+
 const exportJpgBtn = document.getElementById('export-jpg');
 const exportPdfBtn = document.getElementById('export-pdf');
 

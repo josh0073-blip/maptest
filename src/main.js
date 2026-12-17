@@ -102,6 +102,7 @@ async function bootstrapLegacyModules() {
   // Safe to load in parallel within this batch.
   await Promise.all([
     import('../persistence.js'),
+    import('../map-slots.js'),
     import('../history-manager.js'),
     import('../state-checkpoint-manager.js'),
     import('../archive-storage.js'),

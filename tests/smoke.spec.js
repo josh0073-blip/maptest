@@ -1157,3 +1157,56 @@ test('uniform pin labels shrink long names to fit instead of cutting them off', 
   await label.evaluate((el) => { el.textContent = 'Kaz'; });
   await expect.poll(() => label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(baseSize);
 });
+
+test('Saturday, Sunday and Other keep separate maps and survive a reload', async ({ page }) => {
+  await page.locator('#add-vendor').click();
+  await page.locator('#add-vendor').click();
+  await expect(page.locator('.vendor-pin')).toHaveCount(2);
+
+  await page.locator('[data-slot="saturday"]').click();
+  await expect(page.locator('[data-slot="saturday"]')).toHaveAttribute('aria-pressed', 'true');
+
+  // First use of Sunday starts as a copy of Saturday, then they diverge.
+  await page.locator('[data-slot="sunday"]').click();
+  await expect(page.locator('.vendor-pin')).toHaveCount(2);
+  await page.locator('#add-vendor').click();
+  await expect(page.locator('.vendor-pin')).toHaveCount(3);
+
+  await page.locator('[data-slot="saturday"]').click();
+  await expect(page.locator('.vendor-pin')).toHaveCount(2);
+  await page.locator('[data-slot="sunday"]').click();
+  await expect(page.locator('.vendor-pin')).toHaveCount(3);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof window.benchmarkVendorListUpdate === 'function');
+  await expect(page.locator('[data-slot="sunday"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.vendor-pin')).toHaveCount(3);
+  await page.locator('[data-slot="saturday"]').click();
+  await expect(page.locator('.vendor-pin')).toHaveCount(2);
+});
+
+test('updating from a weekly list keeps pin positions, removes absent vendors and adds new ones', async ({ page }) => {
+  const positions = () => page.evaluate(() => Object.fromEntries(
+    Array.from(document.querySelectorAll('.vendor-pin')).map((pin) => [
+      pin.querySelector('.label').textContent.trim(), pin.style.left + ',' + pin.style.top
+    ])
+  ));
+  await page.evaluate(() => window.syncMapToNameList(['Alpha', 'Beta', 'Gamma']));
+  await expect(page.locator('.vendor-pin')).toHaveCount(3);
+  // Move Alpha somewhere distinctive, the way a drag would.
+  await page.evaluate(() => {
+    const pin = Array.from(document.querySelectorAll('.vendor-pin')).find((p) => p.textContent.includes('Alpha'));
+    pin.style.left = '777px'; pin.style.top = '333px';
+  });
+  const before = await positions();
+
+  // This week: Alpha (messy spacing/case from a spreadsheet), no Beta/Gamma, new Delta.
+  const names = await page.evaluate(() => window.parseWeekNameList('Column 1\n"alpha "\nDelta,Yes\nBeta,no\n'));
+  expect(names).toEqual(['alpha', 'Delta']);
+  const result = await page.evaluate((list) => window.syncMapToNameList(list), names);
+  expect(result).toEqual({ kept: 1, added: 1, removed: 2 });
+  await expect(page.locator('.vendor-pin')).toHaveCount(2);
+  const after = await positions();
+  expect(Object.keys(after).sort()).toEqual(['Alpha', 'Delta']);
+  expect(after.Alpha).toBe(before.Alpha);
+});
