@@ -2,7 +2,7 @@
 var __BOOTSTRAP_BACKGROUND_FILES__ = [
   "2026 Test b.jpg",
   "June 2026 Saturday.png",
-  "Southland_Drive_v4.png",
+  "Loudon Winter 2026.png",
   "Sunday 2026.png",
   "Updated Template for Southland Map 2026 v3.png",
   "Updated Template for Southland Map 2026 v4b.png",

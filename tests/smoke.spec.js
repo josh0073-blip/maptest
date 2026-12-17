@@ -1159,28 +1159,35 @@ test('uniform pin labels shrink long names to fit instead of cutting them off', 
 });
 
 test('Saturday, Sunday and Other keep separate maps and survive a reload', async ({ page }) => {
+  const savedBackground = () => page.evaluate(() => JSON.parse(localStorage.getItem('farmersMarketVendorMapState')).backgroundUrl);
   await page.locator('#add-vendor').click();
   await page.locator('#add-vendor').click();
   await expect(page.locator('.vendor-pin')).toHaveCount(2);
 
+  // The map that is open when slots are first used becomes that slot.
   await page.locator('[data-slot="saturday"]').click();
   await expect(page.locator('[data-slot="saturday"]')).toHaveAttribute('aria-pressed', 'true');
 
-  // First use of Sunday starts as a copy of Saturday, then they diverge.
+  // A never-used slot starts empty on its own default background.
   await page.locator('[data-slot="sunday"]').click();
-  await expect(page.locator('.vendor-pin')).toHaveCount(2);
+  await expect(page.locator('.vendor-pin')).toHaveCount(0);
+  await expect.poll(savedBackground).toContain('Southland');
   await page.locator('#add-vendor').click();
-  await expect(page.locator('.vendor-pin')).toHaveCount(3);
+  await expect(page.locator('.vendor-pin')).toHaveCount(1);
+
+  await page.locator('[data-slot="other"]').click();
+  await expect(page.locator('.vendor-pin')).toHaveCount(0);
+  await expect.poll(savedBackground).toContain('Loudon');
 
   await page.locator('[data-slot="saturday"]').click();
   await expect(page.locator('.vendor-pin')).toHaveCount(2);
   await page.locator('[data-slot="sunday"]').click();
-  await expect(page.locator('.vendor-pin')).toHaveCount(3);
+  await expect(page.locator('.vendor-pin')).toHaveCount(1);
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof window.benchmarkVendorListUpdate === 'function');
   await expect(page.locator('[data-slot="sunday"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.vendor-pin')).toHaveCount(3);
+  await expect(page.locator('.vendor-pin')).toHaveCount(1);
   await page.locator('[data-slot="saturday"]').click();
   await expect(page.locator('.vendor-pin')).toHaveCount(2);
 });

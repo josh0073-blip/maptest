@@ -14,6 +14,8 @@
     const notify = options.notify || {};
     const root = options.root;
     const noteEl = options.noteEl;
+    // Starting background for a slot that has never been used.
+    const defaultBackgrounds = options.defaultBackgrounds || {};
 
     function say(level, message) {
       if (typeof notify[level] === 'function') notify[level](message);
@@ -66,6 +68,27 @@
       }
     }
 
+    function buildFreshMap(liveJson, id) {
+      try {
+        const base = liveJson ? JSON.parse(liveJson) : {};
+        const fresh = Object.assign({}, base, {
+          vendors: [],
+          nextId: 1,
+          backgroundUrl: defaultBackgrounds[id] || '',
+          backgroundScale: 1
+        });
+        if (Array.isArray(base.vendorTemplates)) {
+          fresh.vendorTemplates = base.vendorTemplates.map(function (t) {
+            return Object.assign({}, t, { active: false });
+          });
+        }
+        return JSON.stringify(fresh);
+      } catch (err) {
+        console.error('Failed building a fresh map slot.', err);
+        return null;
+      }
+    }
+
     function switchTo(target) {
       if (SLOT_IDS.indexOf(target) < 0) return false;
       const registry = readRegistry();
@@ -79,17 +102,24 @@
       const next = { active: target, slots: Object.assign({}, registry.slots) };
       if (registry.active && live) next.slots[registry.active] = live;
 
-      const targetSaved = next.slots[target];
-      if (!targetSaved) {
-        // First use of this slot: it starts as a copy of the current map so nothing
-        // has to be rebuilt from scratch.
+      let targetSaved = next.slots[target];
+      if (!targetSaved && !registry.active) {
+        // Very first use: the map that is open now becomes this slot.
         if (live) next.slots[target] = live;
         if (!writeRegistry(next)) return false;
         render();
-        say('success', registry.active
-          ? SLOT_LABELS[target] + ' started as a copy of the ' + SLOT_LABELS[registry.active] + ' map. Edit it and the two stay separate.'
-          : 'Saved the current map as ' + SLOT_LABELS[target] + '.');
+        say('success', 'Saved the current map as ' + SLOT_LABELS[target] + '.');
         return true;
+      }
+      if (!targetSaved) {
+        // Never-used slot: an empty map on its own background. The vendor list is
+        // kept so this week's names can be loaded right away.
+        targetSaved = buildFreshMap(live, target);
+        if (!targetSaved) {
+          say('error', 'Could not start the ' + SLOT_LABELS[target] + ' map.');
+          return false;
+        }
+        next.slots[target] = targetSaved;
       }
 
       if (!writeRegistry(next)) return false;

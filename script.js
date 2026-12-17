@@ -1902,6 +1902,11 @@ window.mapSlots = window.createMapSlots({
   persistState,
   loadState,
   notify,
+  defaultBackgrounds: {
+    saturday: 'bootstrap-backgrounds/' + encodeURIComponent('June 2026 Saturday.png'),
+    sunday: 'bootstrap-backgrounds/' + encodeURIComponent('Updated Template for Southland Map 2026 v3.png'),
+    other: 'bootstrap-backgrounds/' + encodeURIComponent('Loudon Winter 2026.png')
+  },
   root: document.getElementById('map-slots'),
   noteEl: document.getElementById('map-slots-note')
 });
