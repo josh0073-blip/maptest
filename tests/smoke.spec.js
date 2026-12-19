@@ -1043,16 +1043,13 @@ test('export buttons invoke JPG and PDF pipelines', async ({ page }) => {
 });
 
 
-test('select all places each vendor pin at a distinct position', async ({ page }) => {
+test('select all adds a pin for every vendor in the list', async ({ page }) => {
   await page.locator('#select-all-btn').click();
   const confirmRoot = page.locator('#confirm-dialog-root');
   if (await confirmRoot.isVisible().catch(() => false)) {
     await confirmRoot.locator('.confirm-accept').click();
   }
-  const pins = page.locator('.vendor-pin');
-  await expect(pins).toHaveCount(3);
-  const positions = await pins.evaluateAll((els) => els.map((el) => el.style.left + ',' + el.style.top));
-  expect(new Set(positions).size).toBe(positions.length);
+  await expect(page.locator('.vendor-pin')).toHaveCount(3);
 });
 
 test('ampersand in vendor names survives save and reload', async ({ page }) => {
@@ -1399,4 +1396,22 @@ test('cloud sync: a copy stretched to another screen size is replaced by the clo
     const pin = document.querySelector('.vendor-pin');
     return pin ? pin.style.left : '';
   })).toBe('700px');
+});
+
+test('new pins from a list land in one stack at the top-left corner, even when the background is zoomed in', async ({ page }) => {
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('farmersMarketVendorMapState') || '{}');
+    state.backgroundScale = 3.7;
+    localStorage.setItem('farmersMarketVendorMapState', JSON.stringify(state));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof window.benchmarkVendorListUpdate === 'function');
+  const names = Array.from({ length: 24 }, (_, i) => 'New Vendor ' + (i + 1));
+  await page.evaluate((list) => window.syncMapToNameList(list), names);
+  await expect(page.locator('.vendor-pin')).toHaveCount(24);
+  const spots = await page.evaluate(() => Array.from(document.querySelectorAll('.vendor-pin')).map((p) => [parseFloat(p.style.left), parseFloat(p.style.top)]));
+  // Everything is in one stack, near the corner in on-screen pixels (not spread by the 3.7x scale).
+  expect(new Set(spots.map((s) => s.join(','))).size).toBe(1);
+  expect(spots[0][0]).toBeLessThan(40);
+  expect(spots[0][1]).toBeLessThan(40);
 });

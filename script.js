@@ -512,16 +512,19 @@ const actions = {
     patchState({ mapTitleText: sanitizeText(text, 'Farmers Market Vendor Map', 80) });
   },
   addVendorRecord(initial) {
-    // Pins added without a position (vendor list toggles, Select All) are laid out
-    // in a wrapping grid instead of all landing at the same spot.
-    const slot = appState.vendors.length;
+    // Pins added without a position (vendor list toggles, Select All, weekly updates) all
+    // land in one stack at the top-left corner of the map, ready to be selected together
+    // and moved. The spot is measured in on-screen pixels (divided by the background
+    // scale) so it stays in the corner however far the background is zoomed.
     const hasX = Number.isFinite(Number(initial.x)) && initial.x !== null && initial.x !== undefined;
     const hasY = Number.isFinite(Number(initial.y)) && initial.y !== null && initial.y !== undefined;
+    const scale = Math.max(0.0001, Number(appState.backgroundScale) || 1);
+    const spot = { x: 14 / scale, y: 14 / scale };
     const vendor = {
       id: appState.nextId,
       name: initial.name,
-      x: hasX ? Number(initial.x) : 40 + (slot % 5) * 200,
-      y: hasY ? Number(initial.y) : 80 + Math.floor(slot / 5) * 40,
+      x: hasX ? Number(initial.x) : spot.x,
+      y: hasY ? Number(initial.y) : spot.y,
       templateId: initial.templateId || null,
       categoryId: initial.categoryId || null
     };
