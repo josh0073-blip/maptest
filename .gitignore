@@ -23,3 +23,6 @@ yarn-error.log*
 # Local npm caches (accidentally committed before)
 .npm-cache/
 $PWD/
+
+# Build output (the live site serves the source files directly)
+dist/

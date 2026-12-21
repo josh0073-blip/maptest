@@ -1366,21 +1366,6 @@ function exportVendorLibraryEntryCsv(entry) {
   URL.revokeObjectURL(url);
 }
 
-function enhanceCSVImport(csvText) {
-  const rows = parseCSV(csvText);
-  const items = rows.map(([name, active]) => ({
-    name: name.trim(),
-    active: active === 'true'
-  }));
-
-  const success = applyVendorLibraryEntry({ items }, 'merge');
-  if (success) {
-    notify.success('CSV import enhanced and templates merged successfully.');
-  } else {
-    notify.warn('CSV import failed. No templates were merged.');
-  }
-}
-
 const pinDragTools = window.createPinDragTools({
   mapContent,
   getZoomLevel: () => panZoomTools.getZoomLevel(),

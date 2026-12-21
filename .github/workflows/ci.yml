@@ -3,16 +3,15 @@ name: CI
 on:
   push:
     branches:
-      - master
+      - update-version-1.0.5
+      - 'feature/**'
+      - 'fix/**'
+      - 'cleanup/**'
   pull_request:
-    branches:
-      - master
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js
@@ -21,8 +20,11 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: npm ci
+      - name: Unit tests
+        run: npx jest --runInBand
+      - name: Install browser for smoke tests
+        run: npx playwright install --with-deps chromium
       - name: Run Playwright smoke tests
         env:
           CI: true
-        run: |
-          npx playwright test --reporter=list
+        run: npx playwright test --reporter=list

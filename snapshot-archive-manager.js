@@ -126,21 +126,6 @@ export function createSnapshotArchiveManager(options) {
     };
   }
 
-  function sortNewestFirst(left, right) {
-    const leftTs = parseDateValue(left && left.createdAt);
-    const rightTs = parseDateValue(right && right.createdAt);
-
-    if (Number.isFinite(leftTs) && Number.isFinite(rightTs) && leftTs !== rightTs) {
-      return rightTs - leftTs;
-    }
-    if (Number.isFinite(leftTs) && !Number.isFinite(rightTs)) return -1;
-    if (!Number.isFinite(leftTs) && Number.isFinite(rightTs)) return 1;
-
-    const leftId = String((left && left.id) || '');
-    const rightId = String((right && right.id) || '');
-    return rightId.localeCompare(leftId);
-  }
-
   async function persistLibrary() {
     if (typeof writeLibrary !== 'function') return true;
 

@@ -17,7 +17,7 @@
     <aside id="app-sidebar" class="sidebar">
       <div class="sidebar-header">
         <h1>Vendor Map Editor</h1>
-        <p id="app-version" class="app-version">Version 1.7.2</p>
+        <p id="app-version" class="app-version">Version 1.8.0</p>
         <p id="app-last-updated" class="app-last-updated">App last updated on --/--/--</p>
       </div>
       <div id="map-slots" class="map-slots" role="group" aria-label="Saved maps">
@@ -38,13 +38,6 @@
           <button id="redo-btn" aria-label="Redo">Redo</button>
         </div>
         <button id="reset-map" aria-label="Reset Map">Reset Map</button>
-
-        <p class="control-subtitle">Save and load the current layout.</p>
-        <div class="control-row control-row--split">
-          <button id="save-state" aria-label="Save Map State">Save Map State</button>
-          <button id="load-state" aria-label="Load Map State">Load Map State</button>
-        </div>
-        <p class="control-note">This saves state in browser storage. Use the archive section for named version snapshots.</p>
 
         <p class="control-subtitle">Export the current layout.</p>
         <div class="control-row control-row--split">
@@ -112,6 +105,10 @@
           </select>
         </div>
         <button id="pin-align-ref-apply-btn" aria-label="Apply alignment reference to selected pins">Apply Align Reference To Selection</button>
+        <label class="control-row mb-8" for="feature-uniform-pin-labels-toggle">
+          <input id="feature-uniform-pin-labels-toggle" type="checkbox" />
+          Uniform pin labels (same width for every pin; long names shrink to fit)
+        </label>
         <label class="field-label" for="pin-color-picker">Color</label>
         <input type="color" id="pin-color-picker" value="#a7f3d0" />
         <p class="pin-action-hint">Lasso select: drag on empty map area. Hold Shift/Ctrl/Cmd to add to selection.</p>
@@ -229,9 +226,18 @@
       </details>
 
       <details class="control-group">
-        <summary class="control-group__title">Versioning / Restore</summary>
-        <p class="control-subtitle">Capture named snapshots and restore map versions quickly.</p>
+        <summary class="control-group__title">Backup and Snapshots</summary>
+        <p class="control-note">Unlike a JPG or PDF export, a snapshot is a full copy of the map that you can restore and keep editing. Maps also sync to the cloud when saving is unlocked.</p>
+        <p class="control-subtitle">Quick save in this browser</p>
+        <div class="control-row control-row--split">
+          <button id="save-state" aria-label="Save Map State">Save Map State</button>
+          <button id="load-state" aria-label="Load Map State">Load Map State</button>
+        </div>
+        <p class="control-subtitle">Snapshot file</p>
         <button id="snapshot-export-btn">Export Snapshot</button>
+        <input id="snapshot-import-input" class="file-full mt-8 mb-6" type="file" accept=".json" />
+        <button id="snapshot-restore-btn" class="mb-6">Restore Snapshot</button>
+        <p class="control-subtitle">Snapshot archive (kept in this browser)</p>
         <label class="field-label" for="snapshot-archive-name-input">Archive name</label>
         <input id="snapshot-archive-name-input" class="input-full mb-6" type="text" placeholder="e.g. Market Layout - 2026-04-05" />
         <label class="field-label" for="snapshot-archive-event-tag-input">Event tag (optional)</label>
@@ -255,48 +261,40 @@
         </div>
         <button id="snapshot-archive-duplicate-btn" class="mb-6">Duplicate As Branch</button>
         <button id="snapshot-archive-delete-btn" class="mb-6">Delete Selected</button>
-        <input id="snapshot-import-input" class="file-full mt-8 mb-6" type="file" accept=".json" />
-        <button id="snapshot-restore-btn">Restore Snapshot</button>
         <button id="snapshot-clear-recovery-btn" class="mt-8">Clear Recovery Snapshot</button>
-      </details>
-
-      <details class="control-group">
-        <summary class="control-group__title">Self Check</summary>
-        <button id="self-check-run-btn">Run Health Check</button>
-        <div id="self-check-results" class="self-check-results" aria-live="polite">
-          <p class="self-check-hint">Run checks to verify state, libraries, and undo history integrity.</p>
-        </div>
       </details>
 
       <details class="control-group">
         <summary class="control-group__title">Quick Help</summary>
         <ol class="control-note instructions-list">
-          <li>Drag pins to position them on the background map.</li>
+          <li>Drag pins to position them. Click a pin and use the arrow keys for small moves.</li>
           <li>Double-click vendor text to edit inline.</li>
-          <li>Save and load map state in browser storage; archive keeps named snapshots.</li>
-          <li>Use Ctrl/Cmd + click on a pin to toggle it in the selection.</li>
-          <li>Press Ctrl/Cmd + A to select all pins.</li>
-          <li>Press Esc to clear the active pin selection.</li>
-          <li>Click ↻ on pin to rotate by 45°.</li>
-          <li>Upload CSV to batch add vendor templates.</li>
+          <li>Saturday, Sunday and Other buttons switch between three saved maps.</li>
+          <li>Each map saves on this device. Unlock saving under Cloud Sync to keep them on any device.</li>
+          <li>Ctrl/Cmd + click toggles a pin in the selection; Ctrl/Cmd + A selects all; Esc clears.</li>
+          <li>Click ↻ on a pin to rotate it by 45°, or use Rotate All Pins.</li>
+          <li>Each week: import the attendance list under Vendor Lists, then Update map from CSV to keep positions.</li>
         </ol>
       </details>
 
       <details class="control-group" id="congestion-tools-group" hidden>
-        <summary class="control-group__title">Congestion (Experimental)</summary>
+        <summary class="control-group__title">Numbered Labels (Experimental)</summary>
+        <p class="control-note">When pins are crowded together, this replaces their names with numbers and lists the names in a key. Off by default.</p>
         <label class="control-row mb-8" for="feature-congestion-toggle">
           <input id="feature-congestion-toggle" type="checkbox" />
-          Enable label substitution with numbered key
+          Replace crowded pin names with numbers and show a key
         </label>
-        <label class="control-row mb-8" for="feature-uniform-pin-labels-toggle">
-          <input id="feature-uniform-pin-labels-toggle" type="checkbox" />
-          Use uniform pin labels (fixed 15-character width, long names shrink to fit)
-        </label>
-        <p class="control-note">When enabled, every pin label uses the same width, regardless of how much text it contains.</p>
-        <p class="control-note">This makes pins visually uniform while still preserving the vendor name text.</p>
         <div id="congestion-key-panel" class="congestion-key-panel" hidden>
           <div class="congestion-key-title">Congestion Key</div>
           <ol id="congestion-key-list" class="congestion-key-list"></ol>
+        </div>
+      </details>
+
+      <details class="control-group">
+        <summary class="control-group__title">Self Check (advanced)</summary>
+        <button id="self-check-run-btn">Run Health Check</button>
+        <div id="self-check-results" class="self-check-results" aria-live="polite">
+          <p class="self-check-hint">Run checks to verify state, libraries, and undo history integrity.</p>
         </div>
       </details>
 

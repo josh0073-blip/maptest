@@ -7,10 +7,6 @@
   const BOOTSTRAP_BACKGROUND_FILES = typeof __BOOTSTRAP_BACKGROUND_FILES__ !== 'undefined' ? __BOOTSTRAP_BACKGROUND_FILES__ : [];
   const BOOTSTRAP_VENDOR_LIST_FILES = typeof __BOOTSTRAP_VENDOR_LIST_FILES__ !== 'undefined' ? __BOOTSTRAP_VENDOR_LIST_FILES__ : [];
 
-  function svgToDataUrl(svgText) {
-    return 'data:image/svg+xml;base64,' + window.btoa(svgText);
-  }
-
   function formatSeedNameFromFile(filename) {
     const base = String(filename || '')
       .replace(/\.[^/.]+$/, '')
@@ -190,16 +186,6 @@
   function createLibraryStateTools() {
     let state = normalizeLibraryState(null);
     let storageWarningShown = false;
-
-    function getSeedVersion() {
-      try {
-        const raw = localStorage.getItem(SEED_VERSION_STORAGE_KEY);
-        const version = Number(raw);
-        return Number.isFinite(version) ? version : 0;
-      } catch (err) {
-        return 0;
-      }
-    }
 
     function setSeedVersion(version) {
       try {
